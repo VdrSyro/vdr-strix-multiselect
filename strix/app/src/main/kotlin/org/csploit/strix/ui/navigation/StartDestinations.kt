@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.csploit.strix.domain.model.Host
 import org.csploit.strix.ui.hostdetail.HostDetailScreen
 import org.csploit.strix.ui.hostlist.HostListScreen
+import org.csploit.strix.ui.hostlist.HostSelectionAction
 import org.csploit.strix.ui.splash.SplashScreen
 
 /** Splash, host list and host detail: the entry flow of the app. */
@@ -51,6 +52,43 @@ internal fun NavGraphBuilder.startDestinations(
             onHostClick = { host, _ ->
                 // A manual host nobody discovered yet has no MAC, only the placeholder.
                 navController.navigate(Routes.hostDetail(host.ip, host.mac.takeIf { it != Host.MANUAL_MAC }, host.name))
+            },
+            onSelectionAction = { action, selectedHosts ->
+                val targetIps = selectedHosts.map { it.ip }
+                if (targetIps.size == 1) {
+                    val host = selectedHosts.first()
+                    val mac = host.mac.takeIf { it != Host.MANUAL_MAC }.orEmpty()
+                    when (action) {
+                        HostSelectionAction.PORT_SCANNER ->
+                            navController.navigate(Routes.portScanner(host.ip))
+                        HostSelectionAction.TRACEROUTE ->
+                            navController.navigate(Routes.traceroute(host.ip))
+                        HostSelectionAction.PACKET_FORGER ->
+                            navController.navigate(Routes.packetForger(host.ip, mac))
+                        HostSelectionAction.SNIFFER ->
+                            navController.navigate(Routes.mitm(host.ip, mac, "SNIFFER"))
+                        HostSelectionAction.DNS_SPOOF ->
+                            navController.navigate(Routes.mitm(host.ip, mac, "DNS_SPOOF"))
+                        HostSelectionAction.KILL ->
+                            navController.navigate(Routes.mitm(host.ip, mac, "KILL"))
+                        HostSelectionAction.PACKET_CAPTURE ->
+                            navController.navigate(Routes.packetCapture(host.ip))
+                    }
+                } else if (targetIps.size >= 2) {
+                    when (action) {
+                        HostSelectionAction.SNIFFER ->
+                            navController.navigate(Routes.mitmGroup(targetIps, "SNIFFER"))
+                        HostSelectionAction.DNS_SPOOF ->
+                            navController.navigate(Routes.mitmGroup(targetIps, "DNS_SPOOF"))
+                        HostSelectionAction.KILL ->
+                            navController.navigate(Routes.mitmGroup(targetIps, "KILL"))
+                        HostSelectionAction.PACKET_CAPTURE ->
+                            navController.navigate(Routes.packetCaptureGroup(targetIps))
+                        HostSelectionAction.PORT_SCANNER,
+                        HostSelectionAction.TRACEROUTE,
+                        HostSelectionAction.PACKET_FORGER -> Unit
+                    }
+                }
             },
             onWifiKeygen = {
                 navController.navigate(Routes.WIFI_KEYGEN)

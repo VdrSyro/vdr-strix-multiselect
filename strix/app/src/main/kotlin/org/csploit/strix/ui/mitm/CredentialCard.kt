@@ -53,7 +53,7 @@ internal fun CredentialCard(cred: CapturedCredential) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    cred.endpoint,
+                    cred.targetIp?.let { "$it · ${cred.endpoint}" } ?: cred.endpoint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.weight(1f),

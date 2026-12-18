@@ -1,7 +1,6 @@
-package org.csploit.strix.ui.mitm
+package org.csploit.strix.data
 
 import android.util.Base64
-import org.csploit.strix.data.MitmRunner
 
 /**
  * Parse tcpdump ASCII output for credentials.

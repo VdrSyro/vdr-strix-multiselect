@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.csploit.strix.data.NetworkTarget
 
 @Composable
 internal fun AddHostDialog(
@@ -23,7 +24,7 @@ internal fun AddHostDialog(
 ) {
     var ip by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
-    val ipValid = ip.matches(Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")) ||
+    val ipValid = NetworkTarget.isValidIpv4(ip) ||
         ip.matches(Regex("^[a-zA-Z0-9][a-zA-Z0-9._-]*\\.[a-zA-Z]{2,}$"))
 
     AlertDialog(

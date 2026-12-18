@@ -20,7 +20,7 @@ import org.csploit.strix.ui.theme.StatusBarIcons
 @Composable
 internal fun MitmTopBar(
     uiState: MitmUiState,
-    ip: String,
+    targets: List<String>,
     onBack: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
@@ -37,7 +37,15 @@ internal fun MitmTopBar(
                     },
                 )
                 Text(
-                    "$ip via ${uiState.gateway}",
+                    buildString {
+                        if (targets.size > 1) {
+                            append("${targets.size} targets")
+                        } else {
+                            append(targets.firstOrNull().orEmpty())
+                        }
+                        append(" via ${uiState.gateway}")
+                        if (uiState.isStopping) append(" • stopping")
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -49,7 +57,7 @@ internal fun MitmTopBar(
         },
         actions = {
             if (uiState.isRunning) {
-                IconButton(onClick = onStop) {
+                IconButton(onClick = onStop, enabled = !uiState.isStopping) {
                     Icon(Icons.Default.Stop, contentDescription = "Stop")
                 }
             } else {

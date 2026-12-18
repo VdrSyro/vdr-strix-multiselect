@@ -9,10 +9,19 @@ data class PacketCaptureUiState(
     val iface: String = "",
     val packetCount: Int = 0,
     val logLines: List<String> = emptyList(),
-)
+    val targets: List<String> = emptyList(),
+    val error: String? = null,
+) {
+    val targetCount: Int get() = targets.size
+}
 
 /** UI-controlled knobs (filter/verbose) live here; session data comes from the runner. */
-internal data class LocalState(val filter: String, val verbose: Boolean)
+internal data class LocalState(
+    val filter: String,
+    val verbose: Boolean,
+    val targets: List<String> = emptyList(),
+    val error: String? = null,
+)
 
 internal fun PacketCaptureSession?.toUiState(local: LocalState, fallbackIface: String): PacketCaptureUiState =
     PacketCaptureUiState(
@@ -22,4 +31,6 @@ internal fun PacketCaptureSession?.toUiState(local: LocalState, fallbackIface: S
         iface = this?.iface?.takeIf { it.isNotEmpty() } ?: fallbackIface,
         packetCount = this?.packetCount ?: 0,
         logLines = this?.logLines ?: emptyList(),
+        targets = this?.targets?.takeIf { it.isNotEmpty() } ?: local.targets,
+        error = local.error,
     )

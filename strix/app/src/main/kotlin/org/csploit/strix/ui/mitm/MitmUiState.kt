@@ -9,6 +9,7 @@ typealias CapturedCredential = MitmCapturedCredential
 
 data class MitmUiState(
     val isRunning: Boolean = false,
+    val isStopping: Boolean = false,
     val mode: MitmMode = MitmMode.SNIFFER,
     val gateway: String = "",
     val iface: String = "",
@@ -17,6 +18,9 @@ data class MitmUiState(
     val logLines: List<String> = emptyList(),
     val error: String? = null,
     val killActive: Boolean = false,
+    val targets: List<String> = emptyList(),
+    val savePcap: Boolean = false,
+    val pcapPath: String? = null,
 )
 
 internal data class LocalState(
@@ -24,6 +28,10 @@ internal data class LocalState(
     val gateway: String,
     val iface: String,
     val dnsEntries: List<DnsEntry>,
+    val targets: List<String> = emptyList(),
+    val savePcap: Boolean = false,
+    val pcapPath: String? = null,
+    val isStopping: Boolean = false,
     val localError: String? = null,
 )
 
@@ -37,4 +45,7 @@ internal fun MitmSession?.toUiState(local: LocalState): MitmUiState = MitmUiStat
     logLines = this?.logLines ?: emptyList(),
     error = this?.error ?: local.localError,
     killActive = this?.killActive ?: false,
+    targets = local.targets,
+    savePcap = local.savePcap,
+    pcapPath = this?.pcapPath ?: local.pcapPath,
 )

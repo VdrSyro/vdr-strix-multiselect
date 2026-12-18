@@ -52,3 +52,24 @@ internal fun handleSnifferEvent(
         is ProcessEvent.Killed -> log("[sniffer killed]")
     }
 }
+
+/** Map a binary PCAP dump event; stdout is intentionally ignored. */
+internal fun handlePcapEvent(
+    event: ProcessEvent,
+    log: (String) -> Unit,
+    onDied: () -> Unit,
+) {
+    when (event) {
+        is ProcessEvent.StdoutLine -> Unit
+        is ProcessEvent.StderrLine -> {
+            if (event.line.contains("listening on") || event.line.contains("packets")) {
+                log("[pcap] ${event.line}")
+            }
+        }
+        is ProcessEvent.Exited -> {
+            log("[pcap exited: ${event.code}]")
+            onDied()
+        }
+        is ProcessEvent.Killed -> log("[pcap stopped]")
+    }
+}

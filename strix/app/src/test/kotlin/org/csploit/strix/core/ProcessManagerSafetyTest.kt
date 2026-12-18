@@ -35,7 +35,7 @@ class ProcessManagerSafetyTest {
      */
     @Test
     fun cancellingCollectorKillsChildOfCompoundCommand() = runBlocking {
-        val command = "cd /tmp ; sh -c 'echo \$\$; exec sleep 300' ; echo after"
+        val command = "cd /tmp ; sh -c 'echo \$\$; exec sleep 60' ; echo after"
         val pid = CompletableDeferred<Int>()
         val collector = launch(Dispatchers.IO) {
             processManager.execute(command = command, asSu = false).collect { event ->
@@ -45,11 +45,41 @@ class ProcessManagerSafetyTest {
         val sleepPid = withTimeout(10_000) { pid.await() }
         assertTrue("sleep child should be running before cancellation", isAlive(sleepPid))
 
-        collector.cancelAndJoin()
+        withTimeout(20_000) { collector.cancelAndJoin() }
 
         val deadline = System.currentTimeMillis() + 10_000
         while (isAlive(sleepPid) && System.currentTimeMillis() < deadline) delay(100)
         assertFalse("sleep child pid=$sleepPid survived collector cancellation", isAlive(sleepPid))
+    }
+
+    /**
+     * Callers that need an ordered shutdown (MITM/PCAP) can opt into waiting
+     * for the process tree to disappear before collector cancellation returns.
+     */
+    @Test
+    fun gracefulCancellationWaitsForChildTermination() = runBlocking {
+        val command = "sh -c 'echo \$\$; exec sleep 60'"
+        val pid = CompletableDeferred<Int>()
+        val collector = launch(Dispatchers.IO) {
+            processManager.execute(
+                command = command,
+                asSu = false,
+                termination = ProcessTermination.INTERRUPT,
+                waitForTermination = true,
+            ).collect { event ->
+                if (event is ProcessEvent.StdoutLine) pid.complete(event.line.trim().toInt())
+            }
+        }
+        val sleepPid = withTimeout(10_000) { pid.await() }
+        // /proc is available on the Android/Linux test target. Windows JVM
+        // tests cannot inspect the MSYS child PID through that interface.
+        if (File("/proc").isDirectory) {
+            assertTrue("sleep child should be running before cancellation", isAlive(sleepPid))
+        }
+
+        withTimeout(20_000) { collector.cancelAndJoin() }
+
+        assertFalse("sleep child pid=$sleepPid survived graceful cancellation", isAlive(sleepPid))
     }
 
     @Test

@@ -24,12 +24,22 @@ internal fun PacketCaptureTopBar(
     onStop: () -> Unit,
 ) {
     StatusBarIcons(MaterialTheme.colorScheme.primaryContainer)
+    val targetSummary = when {
+        uiState.targetCount == 1 -> uiState.targets.first()
+        uiState.targetCount > 1 -> "${uiState.targetCount} targets"
+        else -> null
+    }
+    val details = listOfNotNull(
+        targetSummary,
+        uiState.iface.takeIf { it.isNotBlank() },
+        "${uiState.packetCount} packets",
+    ).joinToString(" — ")
     TopAppBar(
         title = {
             Column {
                 Text("Packet Capture")
                 Text(
-                    "${uiState.iface} — ${uiState.packetCount} packets",
+                    details,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -45,7 +55,7 @@ internal fun PacketCaptureTopBar(
                     Icon(Icons.Default.Stop, contentDescription = "Stop")
                 }
             } else {
-                IconButton(onClick = onStart) {
+                IconButton(onClick = onStart, enabled = uiState.error == null) {
                     Icon(Icons.Default.PlayArrow, contentDescription = "Start")
                 }
             }

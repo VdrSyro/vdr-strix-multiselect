@@ -20,7 +20,11 @@ internal fun HostListContent(
     hosts: List<Host>,
     networkInfo: NetworkInfo?,
     isScanning: Boolean,
+    selectedHostIps: Set<String>,
+    isSelectionMode: Boolean,
     onHostClick: (Host, Boolean) -> Unit,
+    onStartSelection: (Host) -> Unit,
+    onToggleSelection: (Host) -> Unit,
 ) {
     if (hosts.isEmpty() && !isScanning) {
         Box(
@@ -41,7 +45,20 @@ internal fun HostListContent(
                     host = host,
                     isGateway = isGateway,
                     isSelf = isSelf,
-                    onClick = { onHostClick(host, isGateway) },
+                    selected = host.ip in selectedHostIps,
+                    selectionMode = isSelectionMode,
+                    onClick = {
+                        if (isSelectionMode) {
+                            onToggleSelection(host)
+                        } else {
+                            onHostClick(host, isGateway)
+                        }
+                    },
+                    onLongClick = {
+                        if (!isSelf && !isSelectionMode) {
+                            onStartSelection(host)
+                        }
+                    },
                 )
             }
         }

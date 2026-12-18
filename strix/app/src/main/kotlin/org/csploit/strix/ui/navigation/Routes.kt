@@ -1,6 +1,7 @@
 package org.csploit.strix.ui.navigation
 
 import android.net.Uri
+import org.csploit.strix.data.NetworkTarget
 
 object Routes {
     const val DEEP_LINK_SCHEME = "strix"
@@ -22,7 +23,9 @@ object Routes {
     const val LOGS = "logs"
     const val BRUTE_FORCE = "brute_force/{ip}/{port}?service={service}"
     const val MITM = "mitm/{ip}?mac={mac}&mode={mode}"
+    const val MITM_GROUP = "mitm_group?targets={targets}&mode={mode}"
     const val PACKET_CAPTURE = "packet_capture?ip={ip}"
+    const val PACKET_CAPTURE_GROUP = "packet_capture_group?targets={targets}"
     const val MSF = "msf"
     const val EXPLOIT_FINDER = "exploit_finder?ip={ip}&port={port}&service={service}"
     const val MSF_SHELL = "msf_shell/{sessionId}"
@@ -36,6 +39,12 @@ object Routes {
         return if (query.isEmpty()) base else "$base?$query"
     }
 
+    private fun targetsValue(targets: List<String>): String {
+        val normalized = NetworkTarget.parseList(targets.joinToString(","))
+        require(normalized.isNotEmpty()) { "At least one target is required" }
+        return normalized.joinToString(",")
+    }
+
     fun hostDetail(ip: String, mac: String?, name: String?) =
         withQuery("host_detail/${seg(ip)}", "mac" to mac, "name" to name)
 
@@ -45,7 +54,11 @@ object Routes {
         withQuery("packet_forger/${seg(ip)}", "mac" to mac)
     fun mitm(ip: String, mac: String, mode: String = "SNIFFER") =
         withQuery("mitm/${seg(ip)}", "mac" to mac, "mode" to mode)
+    fun mitmGroup(targets: List<String>, mode: String) =
+        withQuery("mitm_group", "targets" to targetsValue(targets), "mode" to mode)
     fun packetCapture(ip: String) = withQuery("packet_capture", "ip" to ip)
+    fun packetCaptureGroup(targets: List<String>) =
+        withQuery("packet_capture_group", "targets" to targetsValue(targets))
 
     fun bruteForce(ip: String, port: Int, service: String?) =
         withQuery("brute_force/${seg(ip)}/$port", "service" to service)
@@ -64,7 +77,11 @@ object Routes {
     fun deepLinkBruteForce(ip: String, port: Int, service: String?): Uri =
         deepLink(bruteForce(ip, port, service))
     fun deepLinkMitm(ip: String, mac: String, mode: String): Uri = deepLink(mitm(ip, mac, mode))
+    fun deepLinkMitmGroup(targets: List<String>, mode: String): Uri =
+        deepLink(mitmGroup(targets, mode))
     fun deepLinkPacketCapture(ip: String): Uri = deepLink(packetCapture(ip))
+    fun deepLinkPacketCaptureGroup(targets: List<String>): Uri =
+        deepLink(packetCaptureGroup(targets))
     fun deepLinkTraceroute(ip: String): Uri = deepLink(traceroute(ip))
     fun deepLinkMsfShell(sessionId: Int): Uri = deepLink(msfShell(sessionId))
 

@@ -48,6 +48,28 @@ fun PacketCaptureScreen(
         Column(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
+            if (uiState.targets.isNotEmpty()) {
+                Text(
+                    text = if (uiState.targetCount == 1) {
+                        "Target: ${uiState.targets.first()}"
+                    } else {
+                        "Targets (${uiState.targetCount}): ${uiState.targets.joinToString(", ")}"
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            uiState.error?.let { error ->
+                Text(
+                    text = error,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
             // Filter + verbose toggle
             Row(
                 modifier = Modifier.fillMaxWidth().padding(12.dp),

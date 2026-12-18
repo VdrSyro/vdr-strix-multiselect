@@ -39,14 +39,15 @@ fun HostDetailScreen(
     // (ip + port + service name) to populate the search. Entry point is via
     // Port Scanner → tap the bug icon on a discovered port row.
     val manufacturer by viewModel.manufacturer.collectAsStateWithLifecycle()
+    val actionsEnabled = !viewModel.isSelf
     val actions = listOf(
-        ActionItem(Icons.Default.Radar, "Port Scanner") { onPortScanner(viewModel.ip) },
-        ActionItem(Icons.AutoMirrored.Filled.AltRoute, "Traceroute") { onTraceroute(viewModel.ip) },
-        ActionItem(Icons.AutoMirrored.Filled.Send, "Packet Forger") { onPacketForger(viewModel.ip) },
-        ActionItem(Icons.Default.Security, "Sniffer") { onMitmSniffer(viewModel.ip) },
-        ActionItem(Icons.Default.Dns, "DNS Spoof") { onMitmDnsSpoof(viewModel.ip) },
-        ActionItem(Icons.Default.Block, "Kill") { onMitmKill(viewModel.ip) },
-        ActionItem(Icons.Default.NetworkCheck, "Packet Capture") { onPacketCapture(viewModel.ip) },
+        ActionItem(Icons.Default.Radar, "Port Scanner", enabled = actionsEnabled) { onPortScanner(viewModel.ip) },
+        ActionItem(Icons.AutoMirrored.Filled.AltRoute, "Traceroute", enabled = actionsEnabled) { onTraceroute(viewModel.ip) },
+        ActionItem(Icons.AutoMirrored.Filled.Send, "Packet Forger", enabled = actionsEnabled) { onPacketForger(viewModel.ip) },
+        ActionItem(Icons.Default.Security, "Sniffer", enabled = actionsEnabled) { onMitmSniffer(viewModel.ip) },
+        ActionItem(Icons.Default.Dns, "DNS Spoof", enabled = actionsEnabled) { onMitmDnsSpoof(viewModel.ip) },
+        ActionItem(Icons.Default.Block, "Kill", enabled = actionsEnabled) { onMitmKill(viewModel.ip) },
+        ActionItem(Icons.Default.NetworkCheck, "Packet Capture", enabled = actionsEnabled) { onPacketCapture(viewModel.ip) },
     )
 
     Scaffold(

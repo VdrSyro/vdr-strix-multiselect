@@ -14,6 +14,7 @@ data class MitmCapturedCredential(
     val endpoint: String,
     val user: String,
     val pass: String,
+    val targetIp: String? = null,
 )
 
 data class MitmSession(
@@ -24,6 +25,8 @@ data class MitmSession(
     val logLines: List<String> = emptyList(),
     val credentials: List<MitmCapturedCredential> = emptyList(),
     val error: String? = null,
+    val pcapPath: String? = null,
+    val dnsOwner: String? = null,
 )
 
 /**
@@ -68,6 +71,13 @@ class MitmSessionStore @Inject constructor() {
         update(ip) { it.copy(killActive = active) }
     }
 
+    /** Owner of the singleton DNS spoofer started for this session. */
+    fun setDnsOwner(ip: String, owner: String?) {
+        update(ip) { it.copy(dnsOwner = owner) }
+    }
+
+    fun dnsOwnerOf(ip: String): String? = _sessions.value[ip]?.dnsOwner
+
     fun appendLog(ip: String, line: String) {
         update(ip) {
             val next = it.logLines + line
@@ -81,7 +91,7 @@ class MitmSessionStore @Inject constructor() {
         update(ip) { s ->
             // Reset on every attempt: update {} may re-run the lambda on contention.
             added = false
-            if (s.credentials.any { it.user == cred.user && it.pass == cred.pass && it.protocol == cred.protocol }) {
+            if (s.credentials.any { it == cred }) {
                 s
             } else {
                 added = true
@@ -93,6 +103,10 @@ class MitmSessionStore @Inject constructor() {
 
     fun setError(ip: String, message: String?) {
         update(ip) { it.copy(error = message) }
+    }
+
+    fun setPcapPath(ip: String, path: String?) {
+        update(ip) { it.copy(pcapPath = path) }
     }
 
     fun resetForNewRun(ip: String, mode: MitmMode) {

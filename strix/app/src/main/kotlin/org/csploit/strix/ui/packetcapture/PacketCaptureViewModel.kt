@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.csploit.strix.core.ScanRegistry
 import org.csploit.strix.data.NetworkManager
+import org.csploit.strix.data.NetworkTarget
 import org.csploit.strix.data.PacketCaptureRunner
 import org.csploit.strix.ui.navigation.Routes
 import javax.inject.Inject
@@ -22,18 +23,46 @@ class PacketCaptureViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val captureRunner: PacketCaptureRunner,
     private val scanRegistry: ScanRegistry,
-    networkManager: NetworkManager,
+    private val networkManager: NetworkManager,
 ) : ViewModel() {
 
-    val ip: String = savedStateHandle.get<String>("ip")?.takeIf { it.isNotEmpty() } ?: ""
+    private val targetArgument = savedStateHandle.get<String>("targets")?.trim().orEmpty()
+    private val isGroupSession = savedStateHandle.contains("targets")
+    private val parsedTargets = runCatching {
+        NetworkTarget.parseList(targetArgument)
+    }.getOrDefault(emptyList())
 
-    private val tag: String = if (ip.isNotEmpty()) "pcap:$ip" else "pcap"
+    val ip: String = savedStateHandle.get<String>("ip")?.trim().orEmpty()
+    private val singleTarget = ip.takeIf(NetworkTarget::isValidIpv4)
+    val targets: List<String> = if (isGroupSession) parsedTargets else listOfNotNull(singleTarget)
+
+    private val targetParseError = when {
+        isGroupSession && parsedTargets.isEmpty() -> "Invalid target list"
+        !isGroupSession && ip.isNotEmpty() && singleTarget == null -> "Invalid IPv4 target"
+        else -> null
+    }
+
+    private val tag: String = when {
+        isGroupSession && parsedTargets.isNotEmpty() ->
+            PacketCaptureRunner.groupSessionKey(parsedTargets)
+        isGroupSession -> "pcap-group:invalid"
+        ip.isNotEmpty() -> "pcap:$ip"
+        else -> "pcap"
+    }
+    private val defaultFilter = when {
+        isGroupSession && parsedTargets.isNotEmpty() ->
+            PacketCaptureRunner.groupTargetFilter(parsedTargets)
+        singleTarget != null -> PacketCaptureRunner.singleTargetFilter(singleTarget)
+        else -> ""
+    }
     private val defaultIface = networkManager.detectNetwork()?.interfaceName ?: "wlan0"
 
     private val _local = MutableStateFlow(
         LocalState(
-            filter = if (ip.isNotEmpty()) "host $ip" else "",
+            filter = defaultFilter,
             verbose = false,
+            targets = targets,
+            error = targetParseError,
         ),
     )
 
@@ -45,6 +74,8 @@ class PacketCaptureViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, PacketCaptureUiState(
         filter = _local.value.filter,
         iface = defaultIface,
+        targets = targets,
+        error = targetParseError,
     ))
 
     private var captureJob: Job? = null
@@ -58,22 +89,48 @@ class PacketCaptureViewModel @Inject constructor(
     }
 
     fun start() {
-        captureJob?.cancel()
-        captureRunner.clear(tag)
         val local = _local.value
-        val label = if (ip.isNotEmpty()) "Packet capture $ip" else "Packet capture"
+        if (local.error != null) return
+        if (targets.any { networkManager.isLocalIp(it) }) {
+            _local.value = local.copy(error = "This device cannot be a packet-capture target")
+            return
+        }
+
+        // Always cancel the job currently registered for this tag. A local
+        // reference can be stale when another ViewModel instance replaced it;
+        // joining only that stale job would overlap two tcpdump processes.
+        val previous = scanRegistry.cancel(tag) ?: captureJob
+        previous?.cancel()
+        captureRunner.clear(tag)
+        val label = when {
+            isGroupSession -> "Packet capture ${targets.size} target${if (targets.size == 1) "" else "s"}"
+            ip.isNotEmpty() -> "Packet capture $ip"
+            else -> "Packet capture"
+        }
+        val deepLink = when {
+            isGroupSession && targets.isNotEmpty() -> Routes.deepLinkPacketCaptureGroup(targets)
+            !isGroupSession && ip.isNotEmpty() -> Routes.deepLinkPacketCapture(ip)
+            else -> null
+        }
         captureJob = scanRegistry.launch(
             id = tag,
             label = label,
-            deepLink = if (ip.isNotEmpty()) Routes.deepLinkPacketCapture(ip) else null,
+            deepLink = deepLink,
         ) {
-            captureRunner.capture(tag, filter = local.filter, verbose = local.verbose)
+            // Do not overlap two tcpdump processes for the same session.
+            previous?.join()
+            captureRunner.capture(
+                tag,
+                filter = local.filter,
+                verbose = local.verbose,
+                targets = targets,
+            )
             // Normal exit (tcpdump exited on its own — rare; usually stopped by user/cancel)
             val packets = captureRunner.sessionOf(tag)?.packetCount ?: 0
             scanRegistry.notifications.notifyScanComplete(
                 title = "Packet capture stopped",
                 message = "$label — $packets packets",
-                deepLink = if (ip.isNotEmpty()) Routes.deepLinkPacketCapture(ip) else null,
+                deepLink = deepLink,
             )
         }
     }

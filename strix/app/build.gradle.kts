@@ -81,6 +81,9 @@ android {
 
     buildTypes {
         debug {
+            // Keep the debug build installable beside the official app even
+            // when the two APKs use different signing keys.
+            applicationIdSuffix = ".debug"
             isMinifyEnabled = false
         }
         release {

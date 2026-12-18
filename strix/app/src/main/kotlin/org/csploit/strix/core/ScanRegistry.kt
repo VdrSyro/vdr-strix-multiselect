@@ -59,16 +59,9 @@ class ScanRegistry @Inject constructor(
         onError: ((Throwable) -> Unit)? = null,
         block: suspend CoroutineScope.() -> Unit,
     ): Job {
-        jobs.remove(id)?.let {
-            Logger.info("ScanRegistry: cancelling previous task id=$id (replaced)")
-            it.cancel(CancellationException("replaced by new task with same id"))
-        }
-
-        val task = tasks.register(id, label, deepLink)
         Logger.info("ScanRegistry: launch id=$id label='$label' appScope.isActive=${appScope.isActive}")
-        // LAZY so the job is in [jobs] before the block can run (and finish) on Main.immediate.
+        // LAZY so the job can be registered before the block can run (and finish) on Main.immediate.
         val job = appScope.launch(start = CoroutineStart.LAZY) {
-            val self = coroutineContext.job
             try {
                 block()
                 Logger.info("ScanRegistry: block finished NORMALLY id=$id")
@@ -78,11 +71,9 @@ class ScanRegistry @Inject constructor(
             } catch (t: Throwable) {
                 Logger.error("ScanRegistry: block THREW id=$id: ${t.javaClass.simpleName}: ${t.message}")
                 throw t
-            } finally {
-                unregister(id, self, task)
             }
         }
-        jobs[id] = job
+        track(id, label, deepLink, job)
         job.invokeOnCompletion { cause ->
             if (cause != null && cause !is KCancellationException && onError != null) {
                 appScope.launch { onError(cause) }
@@ -92,10 +83,32 @@ class ScanRegistry @Inject constructor(
         return job
     }
 
-    fun cancel(id: String) {
+    /**
+     * Register an externally created [job] under [id]. This is used for child
+     * processes that must remain structured children of their parent while
+     * still appearing in the foreground-service task list.
+     */
+    fun track(id: String, label: String, deepLink: Uri?, job: Job): Job {
+        jobs.remove(id)?.let {
+            Logger.info("ScanRegistry: cancelling previous task id=$id (replaced)")
+            it.cancel(CancellationException("replaced by new task with same id"))
+        }
+        val task = tasks.register(id, label, deepLink)
+        jobs[id] = job
+        job.invokeOnCompletion { unregister(id, job, task) }
+        return job
+    }
+
+    /**
+     * Cancel [id] and return its job. The job stays registered until its
+     * finally block completes, so callers can join the ordered process and
+     * resource cleanup before restoring shared state.
+     */
+    fun cancel(id: String): Job? {
         Logger.info("ScanRegistry: cancel(id=$id) called")
-        jobs.remove(id)?.cancel()
-        tasks.removeTask(id) { it.id == id }
+        val job = jobs[id] ?: return null
+        job.cancel()
+        return job
     }
 
     fun isActive(id: String): Boolean = jobs[id]?.isActive == true

@@ -75,6 +75,15 @@ internal fun NavGraphBuilder.toolDestinations(navController: NavHostController) 
         PacketCaptureScreen(onBack = { navController.popBackStack() })
     }
     composable(
+        Routes.PACKET_CAPTURE_GROUP,
+        arguments = listOf(
+            navArgument("targets") { type = NavType.StringType; defaultValue = "" },
+        ),
+        deepLinks = listOf(navDeepLink { uriPattern = Routes.deepLinkPattern(Routes.PACKET_CAPTURE_GROUP) }),
+    ) {
+        PacketCaptureScreen(onBack = { navController.popBackStack() })
+    }
+    composable(
         Routes.MITM,
         arguments = listOf(
             navArgument("ip") { type = NavType.StringType },
@@ -82,6 +91,16 @@ internal fun NavGraphBuilder.toolDestinations(navController: NavHostController) 
             navArgument("mode") { type = NavType.StringType; defaultValue = "SNIFFER" },
         ),
         deepLinks = listOf(navDeepLink { uriPattern = Routes.deepLinkPattern(Routes.MITM) }),
+    ) {
+        MitmScreen(onBack = { navController.popBackStack() })
+    }
+    composable(
+        Routes.MITM_GROUP,
+        arguments = listOf(
+            navArgument("targets") { type = NavType.StringType; defaultValue = "" },
+            navArgument("mode") { type = NavType.StringType; defaultValue = "SNIFFER" },
+        ),
+        deepLinks = listOf(navDeepLink { uriPattern = Routes.deepLinkPattern(Routes.MITM_GROUP) }),
     ) {
         MitmScreen(onBack = { navController.popBackStack() })
     }

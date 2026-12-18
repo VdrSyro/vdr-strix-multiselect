@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.csploit.strix.data.NetworkManager
 import org.csploit.strix.data.RouterAnalyzer
 import javax.inject.Inject
 
@@ -15,11 +16,13 @@ import javax.inject.Inject
 class HostDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val routerAnalyzer: RouterAnalyzer,
+    private val networkManager: NetworkManager,
 ) : ViewModel() {
 
     val ip: String = savedStateHandle["ip"] ?: ""
     val mac: String? = savedStateHandle.get<String>("mac")?.takeIf { it.isNotEmpty() }
     val hostName: String? = savedStateHandle.get<String>("name")?.takeIf { it.isNotEmpty() }
+    val isSelf: Boolean = networkManager.isLocalIp(ip)
 
     private val _manufacturer = MutableStateFlow<String?>(null)
     val manufacturer: StateFlow<String?> = _manufacturer.asStateFlow()

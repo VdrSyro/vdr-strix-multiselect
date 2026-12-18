@@ -24,6 +24,37 @@ class NetworkManager @Inject constructor(
 
     fun isWifiConnected(): Boolean = findWifiNetwork() != null
 
+    /**
+     * True when [ip] belongs to this device. The Wi-Fi address is checked
+     * first; interface enumeration is the fallback when Android's active
+     * network cannot be resolved at the moment.
+     */
+    fun isLocalIp(ip: String): Boolean {
+        val target = NetworkTarget.canonicalIpv4(ip) ?: return false
+        if (NetworkTarget.canonicalIpv4(detectNetwork()?.localIp.orEmpty()) == target) return true
+
+        return try {
+            val interfaces = NetworkInterface.getNetworkInterfaces()
+            var found = false
+            while (interfaces != null && interfaces.hasMoreElements() && !found) {
+                val addresses = interfaces.nextElement().inetAddresses
+                while (addresses.hasMoreElements()) {
+                    val address = addresses.nextElement()
+                    if (address is Inet4Address &&
+                        NetworkTarget.canonicalIpv4(address.hostAddress) == target
+                    ) {
+                        found = true
+                        break
+                    }
+                }
+            }
+            found
+        } catch (e: Exception) {
+            Logger.warning("NetworkManager: could not enumerate local IPv4 addresses: ${e.message}")
+            false
+        }
+    }
+
     /** IPv4 DNS servers of the Wi-Fi network (Android has no /etc/resolv.conf for nmap). */
     fun wifiDnsServers(): List<String> {
         val network = findWifiNetwork() ?: return emptyList()

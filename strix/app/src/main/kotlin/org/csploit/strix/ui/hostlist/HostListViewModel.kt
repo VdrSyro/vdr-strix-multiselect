@@ -18,6 +18,7 @@ import org.csploit.strix.core.Logger
 import org.csploit.strix.core.ScanRegistry
 import org.csploit.strix.data.bundle.BundleUpdateManager
 import org.csploit.strix.data.NetworkManager
+import org.csploit.strix.data.NetworkTarget
 import org.csploit.strix.ui.navigation.Routes
 import org.csploit.strix.data.NetworkScanner
 import org.csploit.strix.data.ScanEvent
@@ -48,6 +49,12 @@ class HostListViewModel @Inject constructor(
     val hosts: StateFlow<List<Host>> = targetRepository.hosts
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val _selectedHostIps = MutableStateFlow<Set<String>>(emptySet())
+    val selectedHostIps: StateFlow<Set<String>> = _selectedHostIps.asStateFlow()
+
+    private val _isSelectionMode = MutableStateFlow(false)
+    val isSelectionMode: StateFlow<Boolean> = _isSelectionMode.asStateFlow()
+
     private val _networkInfo = MutableStateFlow<NetworkInfo?>(null)
     val networkInfo: StateFlow<NetworkInfo?> = _networkInfo.asStateFlow()
 
@@ -65,8 +72,36 @@ class HostListViewModel @Inject constructor(
         _networkInfo.value = networkManager.detectNetwork()
     }
 
+    fun startSelection(hostIp: String) {
+        if (!isActionableTarget(hostIp)) return
+        _isSelectionMode.value = true
+        _selectedHostIps.value = setOf(hostIp)
+    }
+
+    fun toggleSelection(hostIp: String) {
+        if (!isActionableTarget(hostIp)) return
+        val next = if (hostIp in _selectedHostIps.value) {
+            _selectedHostIps.value - hostIp
+        } else {
+            _selectedHostIps.value + hostIp
+        }
+        _selectedHostIps.value = next
+        if (next.isEmpty()) _isSelectionMode.value = false
+    }
+
+    fun clearSelection() {
+        _selectedHostIps.value = emptySet()
+        _isSelectionMode.value = false
+    }
+
+    private fun isActionableTarget(hostIp: String): Boolean =
+        NetworkTarget.isValidIpv4(hostIp) && !isSelf(hostIp)
+
+    private fun isSelf(hostIp: String): Boolean = networkManager.isLocalIp(hostIp)
+
     fun startScan() {
         targetRepository.clear()
+        clearSelection()
 
         val info = networkManager.detectNetwork()
         if (info == null) {
@@ -128,31 +163,27 @@ class HostListViewModel @Inject constructor(
     fun addManualHost(input: String, name: String?) {
         val trimmed = input.trim()
         if (trimmed.isEmpty()) return
-        // If the input looks like an IPv4, store it directly.
-        if (IPV4_REGEX.matches(trimmed)) {
+        // Literal IPv4 targets are stored directly.
+        if (NetworkTarget.isValidIpv4(trimmed)) {
             targetRepository.addManual(trimmed, name)
             return
         }
-        // Otherwise treat it as a hostname: resolve to an IP so downstream
-        // tools (nmap, etc.) don't need /etc/resolv.conf at run time.
-        // Temporarily store the hostname as the id; once resolved we upsert
-        // the entry under the real IP and drop the hostname-keyed one.
-        targetRepository.addManual(trimmed, name ?: trimmed)
+        // Hostnames are inserted only after they resolve to an IPv4 address.
+        // This keeps every visible host actionable by the IPv4-only tools.
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val addr = InetAddress.getByName(trimmed)
-                val resolvedIp = addr.hostAddress ?: return@launch
-                if (resolvedIp != trimmed) {
-                    targetRepository.remove(trimmed)
-                    targetRepository.addManual(resolvedIp, name ?: trimmed)
-                }
-            } catch (_: Exception) {}
+            val resolvedIp = runCatching {
+                InetAddress.getByName(trimmed).hostAddress
+            }.getOrNull()
+            if (resolvedIp != null && NetworkTarget.isValidIpv4(resolvedIp)) {
+                targetRepository.addManual(resolvedIp, name ?: trimmed)
+            } else {
+                _error.value = "Could not resolve $trimmed to an IPv4 address"
+            }
         }
     }
 
     companion object {
         private const val SCAN_ID = "netscan"
-        private val IPV4_REGEX = Regex("""^(?:\d{1,3}\.){3}\d{1,3}$""")
     }
 
     fun stopScan() {

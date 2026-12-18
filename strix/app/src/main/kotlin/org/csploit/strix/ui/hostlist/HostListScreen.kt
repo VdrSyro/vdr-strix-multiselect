@@ -26,6 +26,7 @@ import org.csploit.strix.domain.model.Host
 @Composable
 fun HostListScreen(
     onHostClick: (Host, Boolean) -> Unit = { _, _ -> },
+    onSelectionAction: (HostSelectionAction, List<Host>) -> Unit = { _, _ -> },
     onWifiKeygen: () -> Unit = {},
     onMsf: () -> Unit = {},
     onSettings: () -> Unit = {},
@@ -33,12 +34,15 @@ fun HostListScreen(
     viewModel: HostListViewModel = hiltViewModel(),
 ) {
     val hosts by viewModel.hosts.collectAsStateWithLifecycle()
+    val selectedHostIps by viewModel.selectedHostIps.collectAsStateWithLifecycle()
+    val isSelectionMode by viewModel.isSelectionMode.collectAsStateWithLifecycle()
     val networkInfo by viewModel.networkInfo.collectAsStateWithLifecycle()
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val bundleUpdate by viewModel.bundleUpdateBanner.collectAsStateWithLifecycle()
 
     var showAddDialog by remember { mutableStateOf(false) }
+    var showActions by remember { mutableStateOf(false) }
 
     if (showAddDialog) {
         AddHostDialog(
@@ -46,6 +50,19 @@ fun HostListScreen(
             onAdd = { ip, name ->
                 viewModel.addManualHost(ip, name)
                 showAddDialog = false
+            },
+        )
+    }
+
+    if (showActions && selectedHostIps.isNotEmpty()) {
+        HostSelectionActionSheet(
+            selectedCount = selectedHostIps.size,
+            onDismissRequest = { showActions = false },
+            onActionSelected = { action ->
+                showActions = false
+                val selectedHosts = hosts.filter { it.ip in selectedHostIps }
+                onSelectionAction(action, selectedHosts)
+                viewModel.clearSelection()
             },
         )
     }
@@ -60,12 +77,16 @@ fun HostListScreen(
             HostListTopBar(
                 networkInfo = networkInfo,
                 isScanning = isScanning,
+                isSelectionMode = isSelectionMode,
+                selectedCount = selectedHostIps.size,
                 onMsf = onMsf,
                 onSettings = onSettings,
                 onStartScan = { viewModel.startScan() },
                 onStopScan = { viewModel.stopScan() },
                 onWifiKeygen = onWifiKeygen,
                 onLogs = onLogs,
+                onCancelSelection = { viewModel.clearSelection() },
+                onShowActions = { showActions = true },
             )
         },
     ) { padding ->
@@ -90,7 +111,16 @@ fun HostListScreen(
                 BundleUpdateCard(versions, onClick = onSettings)
             }
 
-            HostListContent(hosts, networkInfo, isScanning, onHostClick)
+            HostListContent(
+                hosts = hosts,
+                networkInfo = networkInfo,
+                isScanning = isScanning,
+                selectedHostIps = selectedHostIps,
+                isSelectionMode = isSelectionMode,
+                onHostClick = onHostClick,
+                onStartSelection = { viewModel.startSelection(it.ip) },
+                onToggleSelection = { viewModel.toggleSelection(it.ip) },
+            )
         }
     }
 }
